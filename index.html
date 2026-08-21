@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f6f2e8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="GrainCalc" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <title>GrainCalc</title>
+  <style>
+    :root{
+      --bg:#f6f2e8; --card:#fffdf7; --ink:#1f2a22; --muted:#6a736c;
+      --line:#ded8c9; --accent:#445d48; --accent2:#e8efe5; --danger:#9d3d32;
+      --shadow:0 10px 30px rgba(41,52,43,.08);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      background:var(--bg); color:var(--ink); min-height:100vh;
+    }
+    .wrap{max-width:760px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 14px calc(34px + env(safe-area-inset-bottom))}
+    h1{font-size:30px;margin:4px 0 6px;letter-spacing:-.5px}
+    .sub{color:var(--muted);font-size:14px;line-height:1.4;margin-bottom:16px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0;box-shadow:var(--shadow)}
+    h2{font-size:17px;margin:0 0 12px}
+    label{display:block;font-size:12px;color:var(--muted);margin:8px 0 5px}
+    input,select,button{
+      width:100%;font:inherit;border-radius:12px;border:1px solid var(--line);
+      padding:12px;background:white;color:var(--ink)
+    }
+    input:focus,select:focus{outline:2px solid #b8cbb8;outline-offset:1px}
+    button{cursor:pointer;font-weight:700}
+    .primary{background:var(--accent);color:white;border-color:var(--accent)}
+    .ghost{background:transparent}
+    .danger{color:var(--danger);background:#fff}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .grid3{display:grid;grid-template-columns:1.15fr .85fr .85fr;gap:8px}
+    .row{display:flex;gap:8px;align-items:end}
+    .row > *{flex:1}
+    .plan-row{display:grid;grid-template-columns:1.3fr .8fr .8fr 44px;gap:7px;align-items:end;margin-bottom:8px}
+    .plan-row button{padding:11px 0}
+    .summary{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .stat{background:var(--accent2);border-radius:14px;padding:12px}
+    .stat b{display:block;font-size:23px;margin-top:4px}
+    .stat span{font-size:12px;color:var(--muted)}
+    .big{font-size:34px;font-weight:800;letter-spacing:-1px}
+    .tiny{font-size:12px;color:var(--muted)}
+    .divider{height:1px;background:var(--line);margin:14px 0}
+    .pill{display:inline-block;background:var(--accent2);padding:6px 9px;border-radius:999px;font-size:12px;margin:2px 4px 2px 0}
+    .history{font-size:13px;line-height:1.55;max-height:180px;overflow:auto}
+    .footer{font-size:12px;color:var(--muted);padding:10px 3px}
+    .hide{display:none!important}
+    @media(max-width:520px){
+      .grid2,.summary{grid-template-columns:1fr 1fr}
+      .grid3{grid-template-columns:1fr 1fr}
+      .plan-row{grid-template-columns:1fr .72fr .72fr 42px}
+      h1{font-size:27px}
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>GrainCalc</h1>
+  <div class="sub">Dry rice + tricolor quinoa batch calculator, meal-carb planner, and rice-cooker cup tracker.</div>
+
+  <div class="card">
+    <h2>1) Grain nutrition</h2>
+    <div class="grid2">
+      <div>
+        <label>Rice type</label>
+        <select id="riceType">
+          <option value="77">White rice — 77 g carbs/100 g</option>
+          <option value="85">Red rice — 85 g carbs/100 g</option>
+          <option value="76">Brown rice — 76 g carbs/100 g</option>
+          <option value="custom">Other / custom</option>
+        </select>
+      </div>
+      <div>
+        <label>Rice carbs per 100 g dry</label>
+        <input id="riceCarb100" type="number" min="0" max="100" step="0.1" value="77">
+      </div>
+      <div>
+        <label>Tricolor quinoa carbs per 100 g dry</label>
+        <input id="quinoaCarb100" type="number" min="0" max="100" step="0.1" value="64.2">
+      </div>
+      <div>
+        <label>Quinoa weight in batch (g)</label>
+        <input id="quinoaWeight" type="number" min="0" step="1" value="50">
+      </div>
+    </div>
+    <div class="tiny" style="margin-top:8px">Quinoa default is an estimate. Change it anytime if your package label differs.</div>
+  </div>
+
+  <div class="card">
+    <h2>2) Meal plan</h2>
+    <div id="planRows"></div>
+    <button class="ghost" id="addPlan">+ Add meal group</button>
+    <div class="divider"></div>
+    <div class="summary">
+      <div class="stat"><span>Total servings</span><b id="totalServings">0</b></div>
+      <div class="stat"><span>Total carb target</span><b><span id="totalCarbs">0</span> g</b></div>
+    </div>
+    <div class="tiny" style="margin-top:9px">Example: “MWF” = 50 g carbs × 3 servings; “TThS” = 70 g × 3 servings.</div>
+  </div>
+
+  <div class="card">
+    <h2>3) Batch calculation</h2>
+    <div class="grid2">
+      <div>
+        <label>Calculation mode</label>
+        <select id="batchMode">
+          <option value="target">Calculate rice weight from carb targets</option>
+          <option value="manual">I will enter rice weight manually</option>
+        </select>
+      </div>
+      <div id="manualRiceBox" class="hide">
+        <label>Rice weight (g)</label>
+        <input id="manualRiceWeight" type="number" min="0" step="1" value="300">
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="summary">
+      <div class="stat"><span>Rice needed</span><b><span id="riceNeeded">0</span> g</b></div>
+      <div class="stat"><span>Quinoa</span><b><span id="quinoaNeeded">0</span> g</b></div>
+      <div class="stat"><span>Total dry mix</span><b><span id="mixTotal">0</span> g</b></div>
+      <div class="stat"><span>Estimated batch carbs</span><b><span id="batchCarbs">0</span> g</b></div>
+    </div>
+    <div id="warning" class="tiny" style="margin-top:10px;color:var(--danger)"></div>
+  </div>
+
+  <div class="card">
+    <h2>4) Rice-cooker cup tracker</h2>
+    <div class="grid3">
+      <div>
+        <label>Target dry mix (g)</label>
+        <input id="trackerTarget" type="number" min="0" step="1" value="350">
+      </div>
+      <div>
+        <label>Cup tare (g)</label>
+        <input id="cupTare" type="number" min="0" step="0.1" value="7">
+      </div>
+      <div>
+        <label>Gross cup weight (g)</label>
+        <input id="grossCup" type="number" min="0" step="0.1" placeholder="e.g. 177">
+      </div>
+    </div>
+    <div class="row" style="margin-top:9px">
+      <button class="primary" id="logCup">Deduct cup</button>
+      <button class="ghost" id="useBatch">Use calculated batch</button>
+    </div>
+    <div class="divider"></div>
+    <div class="big"><span id="remaining">350</span> g remaining</div>
+    <div class="tiny" id="lastCup">A 177 g gross cup with a 7 g tare deducts 170 g net.</div>
+    <div class="divider"></div>
+    <div class="history" id="history">No cups logged yet.</div>
+    <button class="danger" id="resetTracker" style="margin-top:10px">Reset tracker</button>
+  </div>
+
+  <div class="card">
+    <h2>Quick notes</h2>
+    <span class="pill">All grain weights = uncooked</span>
+    <span class="pill">Cup tare default = 7 g</span>
+    <span class="pill">Works offline after first load</span>
+    <div class="footer">Install on iPhone: open this app in Safari → Share → Add to Home Screen.</div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let cupLogs = JSON.parse(localStorage.getItem('cupLogs') || '[]');
+
+const defaults = {
+  plan: [
+    {label:'MWF', carbs:50, servings:3},
+    {label:'TThS', carbs:70, servings:3}
+  ]
+};
+
+function num(v, fallback=0){ const n=parseFloat(v); return Number.isFinite(n)?n:fallback; }
+function fmt(n, d=1){ return (Math.round(n*10**d)/10**d).toFixed(d).replace(/\.0$/,''); }
+
+function saveState(){
+  const state = {
+    riceType:$('riceType').value, riceCarb100:$('riceCarb100').value,
+    quinoaCarb100:$('quinoaCarb100').value, quinoaWeight:$('quinoaWeight').value,
+    batchMode:$('batchMode').value, manualRiceWeight:$('manualRiceWeight').value,
+    trackerTarget:$('trackerTarget').value, cupTare:$('cupTare').value,
+    plan:[...document.querySelectorAll('.plan-row')].map(r=>({
+      label:r.querySelector('.p-label').value,
+      carbs:r.querySelector('.p-carbs').value,
+      servings:r.querySelector('.p-servings').value
+    }))
+  };
+  localStorage.setItem('grainCalcState', JSON.stringify(state));
+}
+
+function loadState(){
+  const s = JSON.parse(localStorage.getItem('grainCalcState') || 'null');
+  const plan = s?.plan?.length ? s.plan : defaults.plan;
+  if(s){
+    ['riceType','riceCarb100','quinoaCarb100','quinoaWeight','batchMode','manualRiceWeight','trackerTarget','cupTare']
+      .forEach(k=>{ if(s[k]!==undefined) $(k).value=s[k]; });
+  }
+  plan.forEach(addPlanRow);
+}
+
+function addPlanRow(data={label:'',carbs:50,servings:1}){
+  const row=document.createElement('div');
+  row.className='plan-row';
+  row.innerHTML=`
+    <div><label>Group / days</label><input class="p-label" value="${data.label ?? ''}" placeholder="e.g. MWF"></div>
+    <div><label>Carbs/meal</label><input class="p-carbs" type="number" min="0" step="1" value="${data.carbs ?? 50}"></div>
+    <div><label>Servings</label><input class="p-servings" type="number" min="0" step="1" value="${data.servings ?? 1}"></div>
+    <button class="danger" title="Remove">×</button>`;
+  row.querySelector('button').onclick=()=>{row.remove(); recalc();};
+  row.querySelectorAll('input').forEach(i=>i.addEventListener('input',recalc));
+  $('planRows').appendChild(row);
+}
+
+function planTotals(){
+  let servings=0, carbs=0;
+  document.querySelectorAll('.plan-row').forEach(r=>{
+    const c=num(r.querySelector('.p-carbs').value);
+    const s=num(r.querySelector('.p-servings').value);
+    servings += s; carbs += c*s;
+  });
+  return {servings, carbs};
+}
+
+function recalc(){
+  const totals=planTotals();
+  $('totalServings').textContent=fmt(totals.servings,0);
+  $('totalCarbs').textContent=fmt(totals.carbs,1);
+
+  const q100=num($('quinoaCarb100').value);
+  const qWeight=num($('quinoaWeight').value);
+  const r100=num($('riceCarb100').value);
+  const qCarbs=qWeight*q100/100;
+  let riceWeight=0, batchCarbs=0, warning='';
+
+  if($('batchMode').value==='target'){
+    const riceCarbsNeeded=totals.carbs-qCarbs;
+    if(riceCarbsNeeded<0){
+      warning='Quinoa alone exceeds your total carb target. Reduce quinoa weight or increase meal targets.';
+      riceWeight=0;
+    } else if(r100<=0){
+      warning='Rice carbs/100 g must be greater than 0.';
+    } else {
+      riceWeight=riceCarbsNeeded/(r100/100);
+    }
+    batchCarbs=riceWeight*r100/100 + qCarbs;
+  }else{
+    riceWeight=num($('manualRiceWeight').value);
+    batchCarbs=riceWeight*r100/100 + qCarbs;
+  }
+
+  $('riceNeeded').textContent=fmt(riceWeight,1);
+  $('quinoaNeeded').textContent=fmt(qWeight,1);
+  $('mixTotal').textContent=fmt(riceWeight+qWeight,1);
+  $('batchCarbs').textContent=fmt(batchCarbs,1);
+  $('warning').textContent=warning;
+  $('manualRiceBox').classList.toggle('hide',$('batchMode').value!=='manual');
+  saveState();
+}
+
+function renderTracker(){
+  const target=num($('trackerTarget').value);
+  const used=cupLogs.reduce((a,x)=>a+x.net,0);
+  const rem=Math.max(0,target-used);
+  $('remaining').textContent=fmt(rem,1);
+  if(cupLogs.length){
+    $('history').innerHTML=cupLogs.map((x,i)=>`Cup ${i+1}: gross ${fmt(x.gross,1)} g − tare ${fmt(x.tare,1)} g = <b>${fmt(x.net,1)} g net</b>`).join('<br>');
+  }else $('history').textContent='No cups logged yet.';
+  localStorage.setItem('cupLogs',JSON.stringify(cupLogs));
+  saveState();
+}
+
+$('riceType').addEventListener('change',()=>{
+  if($('riceType').value!=='custom') $('riceCarb100').value=$('riceType').value;
+  recalc();
+});
+$('riceCarb100').addEventListener('input',()=>{
+  if($('riceType').value!=='custom' && num($('riceCarb100').value)!==num($('riceType').value)) $('riceType').value='custom';
+  recalc();
+});
+['quinoaCarb100','quinoaWeight','manualRiceWeight'].forEach(id=>$(id).addEventListener('input',recalc));
+$('batchMode').addEventListener('change',recalc);
+$('addPlan').onclick=()=>{addPlanRow();recalc();};
+
+$('logCup').onclick=()=>{
+  const gross=num($('grossCup').value,NaN), tare=num($('cupTare').value);
+  if(!Number.isFinite(gross) || gross<=tare){ alert('Enter a gross cup weight greater than the cup tare.'); return; }
+  const net=gross-tare;
+  cupLogs.push({gross,tare,net});
+  $('lastCup').textContent=`Last cup: ${fmt(gross,1)} g gross − ${fmt(tare,1)} g tare = ${fmt(net,1)} g net deducted.`;
+  $('grossCup').value='';
+  renderTracker();
+};
+$('resetTracker').onclick=()=>{cupLogs=[];renderTracker();};
+$('useBatch').onclick=()=>{$('trackerTarget').value=$('mixTotal').textContent;cupLogs=[];renderTracker();};
+['trackerTarget','cupTare'].forEach(id=>$(id).addEventListener('input',renderTracker));
+
+loadState();
+recalc();
+renderTracker();
+
+if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('service-worker.js')); }
+</script>
+</body>
+</html>
